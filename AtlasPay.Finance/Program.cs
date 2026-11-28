@@ -17,7 +17,9 @@ using AtlasPay.Finance.Application.Transfers.Queries.GetTransfer;
 using AtlasPay.Finance.Application.Withdrawals.Commands;
 using AtlasPay.Finance.Exceptions;
 using AtlasPay.Finance.Infrastructure;
+using AtlasPay.Finance.Infrastructure.Persistence;
 using AtlasPay.Finance.Infrastructure.Persistence.Seeders;
+using Microsoft.EntityFrameworkCore;
 using AtlasPay.Security.Authentication;
 using System.Text.Json.Serialization;
 
@@ -64,6 +66,25 @@ builder.Services.AddAuthorizationBuilder()
     });
 
 var app = builder.Build();
+
+// Apply any pending EF Core migrations on every startup (retry while the DB is coming up).
+using (var migrationScope = app.Services.CreateScope())
+{
+    var db = migrationScope.ServiceProvider.GetRequiredService<FinanceDbContext>();
+    for (var attempt = 1; ; attempt++)
+    {
+        try
+        {
+            await db.Database.MigrateAsync();
+            break;
+        }
+        catch (Exception ex) when (attempt < 10)
+        {
+            app.Logger.LogWarning(ex, "Finance migration attempt {Attempt} failed; retrying in 5s", attempt);
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+    }
+}
 
 using (var scope = app.Services.CreateScope())
 {
