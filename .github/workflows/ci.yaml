@@ -10,3 +10,17 @@ jobs:
     steps:
       - name: Say Hello
         run: echo "Hello AtlasPay"
+
+      - name: Inspect runner
+        run: uname -a
+      - name: Check disk space
+        run: |
+          whoami
+          pwd
+          ls -la
+          nproc
+          free -h
+          df -h
+          dotnet --list-sdks
+          docker --version
+
