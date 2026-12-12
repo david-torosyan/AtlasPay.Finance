@@ -1,15 +1,50 @@
 name: Finance CI
 
 on:
-  push:
+  workflow_dispatch
+
+env:
+  DOTNET_VERSION: '10.0.404'
+  SOLUTION_FILE: AtlasPay.Finance.slnx
+  BUILD_CONFIGURATION: Release
 
 jobs:
-  hello:
+  build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source code
-        uses: actions/checkout@v6
+      - name: Checkout sourc code
+        run: | 
+          git init
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
 
       - name: Inspect source code
         run: ls -la
+      
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libicu-dev
+
+      - name: Install .NET SDK
+        run: |
+          curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+
+          bash /tmp/dotnet-install.sh \
+            --version $DOTNET_VERSION \
+            --install-dir "$HOME/.dotnet" \
+            --no-path
+
+          echo "$HOME/.dotnet" >> "$GITHUB_PATH"
+          echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+
+      - name: Verify .NET SDK
+        run: dotnet --version
+      
+      - name: Restore dependencies
+        run: dotnet restore "$SOLUTION_FILE"
+
+      - name: Build solution
+        run: dotnet build "$SOLUTION_FILE" --configuration Release --no-restore
