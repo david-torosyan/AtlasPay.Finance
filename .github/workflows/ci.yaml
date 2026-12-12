@@ -1,7 +1,7 @@
 name: Finance CI
 
 on:
-  workflow_dispatch
+  push
 
 env:
   DOTNET_VERSION: '10.0.404'
@@ -30,9 +30,9 @@ jobs:
 
       - name: Install .NET SDK
         run: |
-          if command -v dotnet >/dev/null 2>&1 &&
-             [ "$(dotnet --version)" = "$DOTNET_VERSION" ]; then
-            echo "Required .NET SDK is already available"
+          if [ -x "$HOME/.dotnet/dotnet" ] &&
+             [ -d "$HOME/.dotnet/sdk/$DOTNET_VERSION" ]; then
+            echo "Using cached .NET SDK"
           else
             echo "Installing .NET SDK $DOTNET_VERSION"
 
@@ -42,10 +42,10 @@ jobs:
               --version "$DOTNET_VERSION" \
               --install-dir "$HOME/.dotnet" \
               --no-path
-
-            echo "$HOME/.dotnet" >> "$GITHUB_PATH"
-            echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
           fi
+
+          echo "$HOME/.dotnet" >> "$GITHUB_PATH"
+          echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
 
       - name: Verify .NET SDK
         run: dotnet --version
