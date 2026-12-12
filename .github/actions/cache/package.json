@@ -12,5 +12,9 @@
   "type": "module",
   "devDependencies": {
     "@vercel/ncc": "^0.45.1"
+  },
+  "dependencies": {
+    "@actions/cache": "^6.3.0",
+    "@actions/core": "^3.0.1"
   }
 }
