@@ -19,96 +19,51 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DOTNET_VERSION: '10.0.404'
   SOLUTION_FILE: AtlasPay.Finance.slnx
   BUILD_CONFIGURATION: Release
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - name: Checkout source code
-        run: |
-          git init
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
-          git fetch --depth=1 origin "$GITHUB_SHA"
-          git checkout --detach FETCH_HEAD
-
-      - name: Install custom action dependencies
-        working-directory: .github/actions/cache
-        run: |
-          npm config set registry https://registry.npmjs.org/ --location=project
-          npm config set "@actions:registry" https://registry.npmjs.org/ --location=project
-
-          npm ci --omit=dev --registry=https://registry.npmjs.org/
-
-          npm ls --omit=dev --depth=0
-
-      - name: Restore .NET SDK cache
-        id: dotnet-cache
-        uses: ./.github/actions/cache
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          operation: restore
-          path: ~/.dotnet
-          key: dotnet-sdk-${{ runner.os }}-${{ runner.arch }}-${{ env.DOTNET_VERSION }}
+          fetch-depth: 1
+          persist-credentials: false
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libicu-dev
+      - name: Scan GitHub Actions workflows
+        uses: zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3 # v0.9.0
+        with:
+          advanced-security: false
+          min-severity: medium
+          strict-collection: true
 
-      - name: Install .NET SDK
-        run: |
-          if [ -x "$HOME/.dotnet/dotnet" ] &&
-             [ -d "$HOME/.dotnet/sdk/$DOTNET_VERSION" ]; then
-            echo "Using cached .NET SDK"
-          else
-            echo "Installing .NET SDK $DOTNET_VERSION"
-
-            curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-
-            bash /tmp/dotnet-install.sh \
-              --version "$DOTNET_VERSION" \
-              --install-dir "$HOME/.dotnet" \
-              --no-path
-          fi
-
-          echo "$HOME/.dotnet" >> "$GITHUB_PATH"
-          echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: false
 
       - name: Verify .NET SDK
-        run: |
-          dotnet --version
-          test "$(dotnet --version)" = "$DOTNET_VERSION"
-
-      - name: Restore NuGet cache
-        id: nuget-cache
-        uses: ./.github/actions/cache
+        run: dotnet --version
+ 
+      - name: Cache NuGet packages
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.0.0
         with:
-          operation: restore
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj') }}
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json', '**/*.csproj', '**/*.props', '**/*.targets', '**/NuGet.Config', '**/nuget.config') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Restore dependencies
-        run: dotnet restore "$SOLUTION_FILE"
+      - name: Restore and audit dependencies
+        run: |
+          dotnet restore "$SOLUTION_FILE" \
+            -p:NuGetAudit=true \
+            -p:NuGetAuditMode=all \
+            '-p:WarningsAsErrors=NU1903;NU1904'
 
       - name: Build solution
         run: dotnet build "$SOLUTION_FILE" --configuration "$BUILD_CONFIGURATION" --no-restore
-
-      - name: Save .NET SDK cache
-        if: steps.dotnet-cache.outputs.cache-hit != 'true'
-        uses: ./.github/actions/cache
-        with:
-          operation: save
-          path: ~/.dotnet
-          key: dotnet-sdk-${{ runner.os }}-${{ runner.arch }}-${{ env.DOTNET_VERSION }}
-
-      - name: Save NuGet cache
-        if: steps.nuget-cache.outputs.cache-hit != 'true'
-        uses: ./.github/actions/cache
-        with:
-          operation: save
-          path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj') }}
