@@ -22,6 +22,10 @@ env:
   SOLUTION_FILE: AtlasPay.Finance.slnx
   BUILD_CONFIGURATION: Release
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -37,6 +41,7 @@ jobs:
       - name: Scan GitHub Actions workflows
         uses: zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3 # v0.9.0
         with:
+          version: v1.33.0
           advanced-security: false
           min-severity: medium
           strict-collection: true
@@ -63,7 +68,7 @@ jobs:
           dotnet restore "$SOLUTION_FILE" \
             -p:NuGetAudit=true \
             -p:NuGetAuditMode=all \
-            '-p:WarningsAsErrors=NU1903%3BNU1904'
+            '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905'
 
       - name: Build solution
         run: dotnet build "$SOLUTION_FILE" --configuration "$BUILD_CONFIGURATION" --no-restore
