@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   DOTNET_VERSION: '10.0.404'
   SOLUTION_FILE: AtlasPay.Finance.slnx
@@ -71,6 +75,14 @@ jobs:
           dotnet --version
           test "$(dotnet --version)" = "$DOTNET_VERSION"
 
+      - name: Restore NuGet cache
+        id: nuget-cache
+        uses: ./.github/actions/cache
+        with:
+          operation: restore
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj') }}
+
       - name: Restore dependencies
         run: dotnet restore "$SOLUTION_FILE"
 
@@ -84,3 +96,11 @@ jobs:
           operation: save
           path: ~/.dotnet
           key: dotnet-sdk-${{ runner.os }}-${{ runner.arch }}-${{ env.DOTNET_VERSION }}
+
+      - name: Save NuGet cache
+        if: steps.nuget-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/cache
+        with:
+          operation: save
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj') }}
