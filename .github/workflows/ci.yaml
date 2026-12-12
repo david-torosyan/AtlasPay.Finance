@@ -32,7 +32,7 @@ jobs:
 
           npm ci --omit=dev --registry=https://registry.npmjs.org/
 
-          npm ls --depth=0
+          npm ls --omit=dev --depth=0
 
       - name: Restore .NET SDK cache
         id: dotnet-cache
