@@ -20,11 +20,7 @@ async function run() {
         } else if (operation === "save") {
             const cacheId = await cache.saveCache([path], key);
 
-            if (cacheId !== -1) {
-                core.info(`Cache saved. ID: ${cacheId}`);
-            } else {
-                core.warning("Cache was not saved");
-            }
+            core.info(`Cache save result: ${cacheId}`);
         } else {
             core.setFailed(`Invalid operation: ${operation}`);
         }
