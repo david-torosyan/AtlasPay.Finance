@@ -30,15 +30,22 @@ jobs:
 
       - name: Install .NET SDK
         run: |
-          curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+          if command -v dotnet >/dev/null 2>&1 &&
+             [ "$(dotnet --version)" = "$DOTNET_VERSION" ]; then
+            echo "Required .NET SDK is already available"
+          else
+            echo "Installing .NET SDK $DOTNET_VERSION"
 
-          bash /tmp/dotnet-install.sh \
-            --version $DOTNET_VERSION \
-            --install-dir "$HOME/.dotnet" \
-            --no-path
+            curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
 
-          echo "$HOME/.dotnet" >> "$GITHUB_PATH"
-          echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+            bash /tmp/dotnet-install.sh \
+              --version "$DOTNET_VERSION" \
+              --install-dir "$HOME/.dotnet" \
+              --no-path
+
+            echo "$HOME/.dotnet" >> "$GITHUB_PATH"
+            echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+          fi
 
       - name: Verify .NET SDK
         run: dotnet --version
