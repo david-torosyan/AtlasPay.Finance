@@ -1,0 +1,23 @@
+name: AtlasPay Cache
+description: Restores and saves GitHub Actions caches
+
+inputs:
+  operation:
+    description: Cache operation (restore or save)
+    required: true
+
+  path:
+    description: Directory to cache
+    required: true
+  
+  key:
+    description: Unique cache identifier
+    required: true
+
+outputs:
+  cache-hit:
+    description: Wehter the requested cached was found
+
+runs:
+  using: node24
+  main: dist/index.js

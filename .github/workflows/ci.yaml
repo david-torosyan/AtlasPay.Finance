@@ -1,7 +1,7 @@
 name: Finance CI
 
 on:
-  push
+  push:
 
 env:
   DOTNET_VERSION: '10.0.404'
@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout sourc code
-        run: | 
+      - name: Checkout source code
+        run: |
           git init
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git fetch --depth=1 origin "$GITHUB_SHA"
@@ -22,7 +22,15 @@ jobs:
 
       - name: Inspect source code
         run: ls -la
-      
+
+      - name: Restore .NET SDK cache
+        id: dotnet-cache
+        uses: ./.github/actions/cache
+        with:
+          operation: restore
+          path: ~/.dotnet
+          key: dotnet-sdk-${{ runner.os }}-${{ runner.arch }}-${{ env.DOTNET_VERSION }}
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -49,9 +57,17 @@ jobs:
 
       - name: Verify .NET SDK
         run: dotnet --version
-      
+
       - name: Restore dependencies
         run: dotnet restore "$SOLUTION_FILE"
 
       - name: Build solution
-        run: dotnet build "$SOLUTION_FILE" --configuration Release --no-restore
+        run: dotnet build "$SOLUTION_FILE" --configuration "$BUILD_CONFIGURATION" --no-restore
+
+      - name: Save .NET SDK cache
+        if: steps.dotnet-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/cache
+        with:
+          operation: save
+          path: ~/.dotnet
+          key: dotnet-sdk-${{ runner.os }}-${{ runner.arch }}-${{ env.DOTNET_VERSION }}
