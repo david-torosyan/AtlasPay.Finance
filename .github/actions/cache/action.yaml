@@ -3,20 +3,20 @@ description: Restores and saves GitHub Actions caches
 
 inputs:
   operation:
-    description: Cache operation (restore or save)
+    description: Cache operation
     required: true
 
   path:
     description: Directory to cache
     required: true
-  
+
   key:
-    description: Unique cache identifier
+    description: Cache identifier
     required: true
 
 outputs:
   cache-hit:
-    description: Wehter the requested cached was found
+    description: Whether the cache was found
 
 runs:
   using: node24

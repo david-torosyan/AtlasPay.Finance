@@ -2,6 +2,10 @@ name: Finance CI
 
 on:
   push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   DOTNET_VERSION: '10.0.404'
@@ -22,7 +26,13 @@ jobs:
 
       - name: Install custom action dependencies
         working-directory: .github/actions/cache
-        run: npm ci --omit=dev
+        run: |
+          npm config set registry https://registry.npmjs.org/ --location=project
+          npm config set "@actions:registry" https://registry.npmjs.org/ --location=project
+
+          npm ci --omit=dev --registry=https://registry.npmjs.org/
+
+          npm ls --depth=0
 
       - name: Restore .NET SDK cache
         id: dotnet-cache
@@ -57,7 +67,9 @@ jobs:
           echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
 
       - name: Verify .NET SDK
-        run: dotnet --version
+        run: |
+          dotnet --version
+          test "$(dotnet --version)" = "$DOTNET_VERSION"
 
       - name: Restore dependencies
         run: dotnet restore "$SOLUTION_FILE"
