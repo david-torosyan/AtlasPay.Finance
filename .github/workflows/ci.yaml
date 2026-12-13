@@ -102,17 +102,15 @@ jobs:
         with:
           driver: docker-container
 
-      - name: Build Docker Image
-        env:
-          DOCKERFILE: ${{ matrix.dockerfile }}
-          IMAGE_NAME: ${{ matrix.image }}
-        run: |
-          docker buildx build \
-            --file "$DOCKERFILE" \
-            --tag "$IMAGE_NAME:ci" \
-            --platform linux/amd64 \
-            --load \
-            .
+      - name: Build Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          tags: ${{ matrix.image }}:ci
+          platforms: linux/amd64
+          load: true
+          push: false
 
       - name: Verify Docker image
         env:
