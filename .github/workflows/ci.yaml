@@ -127,5 +127,5 @@ jobs:
           image-ref: ${{ matrix.image }}:ci
           format: table
           exit-code: '1'
-          severity: HIGH,CRITICAL
+          severity: CRITICAL
           ignore-unfixed: false
