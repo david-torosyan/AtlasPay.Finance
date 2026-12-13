@@ -78,6 +78,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dockerfile: AtlasPay.Finance/Dockerfile
+            image: atlaspay-finance-api
+
+          - name: worker
+            dockerfile: AtlasPay.Finance.Worker/Dockerfile
+            image: atlaspay-finance-worker
+
     steps:
       - name: Checkout source code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -90,14 +102,19 @@ jobs:
         with:
           driver: docker-container
 
-      - name: Build Finance API image
+      - name: Build Docker Image
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          IMAGE_NAME: ${{ matrix.image }}
         run: |
           docker buildx build \
-            --file AtlasPay.Finance/Dockerfile \
-            --tag atlaspay-finance-api:ci \
+            --file "$DOCKERFILE" \
+            --tag "$IMAGE_NAME:ci" \
             --platform linux/amd64 \
             --load \
             .
-            
-      - name: Verify Finance API image
-        run: docker image inspect atlaspay-finance-api:ci
+
+      - name: Verify Docker image
+        env:
+          IMAGE_NAME: ${{ matrix.image }}
+        run: docker image inspect "$IMAGE_NAME:ci"
