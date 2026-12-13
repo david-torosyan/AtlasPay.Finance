@@ -90,7 +90,14 @@ jobs:
         with:
           driver: docker-container
 
-      - name: Verify Docker builder
+      - name: Build Finance API image
         run: |
-          docker buildx ls
-          docker buildx inspect
+          docker buildx build \
+            --file AtlasPay.Finance/Dockerfile \
+            --tag atlaspay-finance-api:ci \
+            --platform linux/amd64 \
+            --load \
+            .
+            
+      - name: Verify Finance API image
+        run: docker image inspect atlaspay-finance-api:ci
