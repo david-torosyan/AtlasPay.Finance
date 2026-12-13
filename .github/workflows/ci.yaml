@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - master
-    
+
   pull_request:
     branches:
       - master
@@ -54,7 +54,7 @@ jobs:
 
       - name: Verify .NET SDK
         run: dotnet --version
- 
+
       - name: Cache NuGet packages
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
@@ -72,3 +72,15 @@ jobs:
 
       - name: Build solution
         run: dotnet build "$SOLUTION_FILE" --configuration "$BUILD_CONFIGURATION" --no-restore
+
+  docker:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Verify Docker
+        run: | 
+          docker --version
+          docker info
+          docker buildx version
