@@ -160,3 +160,9 @@ jobs:
         env:
           IMAGE_TAG: ${{ steps.metadata.outputs.tags }}
         run: docker push "$IMAGE_TAG"
+
+      - name: Inspect published Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          IMAGE_TAG: ${{ steps.metadata.outputs.tags }}
+        run: docker buildx imagetools inspect "$IMAGE_TAG"
