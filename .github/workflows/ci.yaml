@@ -111,6 +111,7 @@ jobs:
           platforms: linux/amd64
           load: true
           push: false
+          pull: true
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
 
