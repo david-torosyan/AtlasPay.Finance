@@ -65,8 +65,8 @@ jobs:
     steps:
     - name: Verify published image digests
       env:
-        API_DIGEST: ${{ needs.docker.outputs.api_digest }}
-        WORKER_DIGEST: ${{ needs.docker.outputs.worker_digest }}
+        API_DIGEST: ${{ needs.docker-api.outputs.digest }}
+        WORKER_DIGEST: ${{ needs.docker-worker.outputs.digest }}
       run: |
         echo "API digest: $API_DIGEST"
         echo "Worker digest: $WORKER_DIGEST"
