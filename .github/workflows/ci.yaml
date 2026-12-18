@@ -32,7 +32,7 @@ jobs:
       solution-file: AtlasPay.Finance.slnx
       build-configuration: Release
 
-    docker-api:
+  docker-api:
     needs: build
     uses: david-torosyan/AtlasPay.Workflows/.github/workflows/docker-publish.yaml@0d0c51e884517aa90ad94357b788c9ad43a9fec7
     with:
@@ -56,7 +56,7 @@ jobs:
 
   delivery:
     name: Prepare deployment
-    needs: [docker-api, docker-worker]
+    needs: [ docker-api, docker-worker ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
