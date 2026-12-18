@@ -55,75 +55,30 @@ jobs:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   delivery:
-    name: Prepare deployment
+    name: Prepare Finance deployment
     needs: [ docker-api, docker-worker ]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
 
-    steps:
-    - name: Verify published image digests
-      env:
-        API_DIGEST: ${{ needs.docker-api.outputs.digest }}
-        WORKER_DIGEST: ${{ needs.docker-worker.outputs.digest }}
-      run: |
-        echo "API digest: $API_DIGEST"
-        echo "Worker digest: $WORKER_DIGEST"
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/gitops-delivery.yaml@8e699e42e5441ce3c883c5bd64dc77904c3a421e
 
-        [[ "$API_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-        [[ "$WORKER_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+    with:
+      project-name: Finance
+      gitops-app-client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
+      repository-owner: ${{ github.repository_owner }}
+      repository-name: AtlasPay.k8s
+      file-location: charts/finance/values.yaml
+      image-updates: |
+        [
+          {
+            "path": ".api.image.digest",
+            "digest": "${{ needs.docker-api.outputs.digest }}"
+          },
+          {
+            "path": ".worker.image.digest",
+            "digest": "${{ needs.docker-worker.outputs.digest }}"
+          }
+        ]
 
-    - name: Generate GitOps access token
-      id: gitops-token
-      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-      with:
-        client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
-        private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
-        owner: ${{ github.repository_owner }}
-        repositories: AtlasPay.k8s
-        permission-contents: write
-
-    - name: Checkout GitOps repository
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      with:
-        repository: ${{ github.repository_owner }}/AtlasPay.k8s
-        token: ${{ steps.gitops-token.outputs.token }}
-        path: gitops
-        fetch-depth: 1
-        persist-credentials: false
-
-    - name: Update Finance image digests
-      working-directory: gitops
-      env:
-        API_DIGEST: ${{ needs.docker.outputs.api_digest }}
-        WORKER_DIGEST: ${{ needs.docker.outputs.worker_digest }}
-      run: |
-        yq -i '.api.image.digest = strenv(API_DIGEST)' charts/finance/values.yaml
-        yq -i '.worker.image.digest = strenv(WORKER_DIGEST)' charts/finance/values.yaml
-
-    - name: Verify GitOps changes
-      working-directory: gitops
-      run: git diff -- charts/finance/values.yaml
-
-    - name: Commit and push GitOps changes
-      working-directory: gitops
-      env:
-        GITOPS_TOKEN: ${{ steps.gitops-token.outputs.token }}
-      run: |
-        git config user.name "AtlasPay-GitOps[bot]"
-        git config user.email "atlaspay-gitops[bot]@users.noreply.github.com"
-
-        git add charts/finance/values.yaml
-
-        if git diff --cached --quiet; then
-          echo "No deployment changes required"
-          exit 0
-        fi
-
-        git commit -m "Deploy Finance ${GITHUB_SHA}"
-
-        AUTH=$(printf 'x-access-token:%s' "$GITOPS_TOKEN" | base64 -w0)
-        echo "::add-mask::$AUTH"
-
-        git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin HEAD
+    secrets:
+      GITOPS_APP_PRIVATE_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
