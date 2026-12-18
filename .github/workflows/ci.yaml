@@ -32,112 +32,31 @@ jobs:
       solution-file: AtlasPay.Finance.slnx
       build-configuration: Release
 
-  docker:
-    name: Docker (${{ matrix.name }})
+    docker-api:
     needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/docker-publish.yaml@0d0c51e884517aa90ad94357b788c9ad43a9fec7
+    with:
+      dockerfile-location: AtlasPay.Finance/Dockerfile
+      image-name: atlaspay-finance-api
+      registry-username: ${{ vars.DOCKERHUB_USERNAME }}
+      publish-image: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
-    outputs:
-      api_digest: ${{ steps.published-image.outputs.api_digest }}
-      worker_digest: ${{ steps.published-image.outputs.worker_digest }}
-
-    env:
-      PUBLISH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - name: api
-          dockerfile: AtlasPay.Finance/Dockerfile
-          image: atlaspay-finance-api
-
-        - name: worker
-          dockerfile: AtlasPay.Finance.Worker/Dockerfile
-          image: atlaspay-finance-worker
-
-    steps:
-    - name: Checkout source code
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      with:
-        fetch-depth: 1
-        persist-credentials: false
-
-    - name: Setup Docker Buildx
-      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      with:
-        driver: docker-container
-        buildkitd-flags: --debug=false
-
-    - name: Generate Docker image metadata
-      id: metadata
-      uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-      with:
-        images: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}
-        flavor: |
-          latest=false
-        tags: |
-          type=sha,format=long
-
-    - name: Build Docker image
-      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-      with:
-        context: .
-        file: ${{ matrix.dockerfile }}
-        tags: ${{ steps.metadata.outputs.tags }}
-        labels: ${{ steps.metadata.outputs.labels }}
-        platforms: linux/amd64
-        load: true
-        push: false
-        pull: true
-        cache-from: type=gha,scope=${{ matrix.image }}
-        cache-to: type=gha,scope=${{ matrix.image }},mode=max
-
-    - name: Verify Docker image
-      env:
-        IMAGE_TAG: ${{ steps.metadata.outputs.tags  }}
-      run: docker image inspect --format '{{.Id}}' "$IMAGE_TAG"
-
-    - name: Scan Docker image
-      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-      with:
-        scan-type: image
-        image-ref: ${{ steps.metadata.outputs.tags }}
-        format: table
-        exit-code: '1'
-        severity: CRITICAL
-        ignore-unfixed: false
-
-    - name: Login to Docker Hub
-      if: env.PUBLISH_IMAGE == 'true'
-      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-      with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-    - name: Publish Docker image
-      if: env.PUBLISH_IMAGE == 'true'
-      env:
-        IMAGE_TAG: ${{ steps.metadata.outputs.tags }}
-      run: docker push "$IMAGE_TAG"
-
-    - name: Capture published image digest
-      id: published-image
-      if: env.PUBLISH_IMAGE == 'true'
-      env:
-        IMAGE_TAG: ${{ steps.metadata.outputs.tags }}
-        IMAGE_NAME: ${{ matrix.name }}
-      run: |
-        DIGEST=$(docker buildx imagetools inspect "$IMAGE_TAG" \
-          --format '{{.Manifest.Digest}}')
-
-        echo "${IMAGE_NAME}_digest=$DIGEST" >> "$GITHUB_OUTPUT"
-        echo "Published image digest: $DIGEST"
+  docker-worker:
+    needs: build
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/docker-publish.yaml@0d0c51e884517aa90ad94357b788c9ad43a9fec7
+    with:
+      dockerfile-location: AtlasPay.Finance.Worker/Dockerfile
+      image-name: atlaspay-finance-worker
+      registry-username: ${{ vars.DOCKERHUB_USERNAME }}
+      publish-image: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   delivery:
     name: Prepare deployment
-    needs: docker
+    needs: [docker-api, docker-worker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
