@@ -19,61 +19,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  SOLUTION_FILE: AtlasPay.Finance.slnx
-  BUILD_CONFIGURATION: Release
-
 defaults:
   run:
     shell: bash
 
 jobs:
   build:
-    name: Build and validate .NET solution
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/dotnet-build.yaml@dc46709a900065738c88ae5acd6ac67c634764a3
 
-    steps:
-    - name: Checkout source code
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      with:
-        fetch-depth: 1
-        persist-credentials: false
-
-    - name: Scan GitHub Actions workflows
-      uses: zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3 # v0.9.0
-      with:
-        version: v1.33.0
-        advanced-security: false
-        min-severity: medium
-        strict-collection: true
-
-    - name: Setup .NET SDK
-      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-      with:
-        global-json-file: global.json
-        cache: false
-
-    - name: Verify .NET SDK
-      run: dotnet --version
-
-    - name: Cache NuGet packages
-      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-      with:
-        path: ~/.nuget/packages
-        key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json', '**/*.csproj', '**/*.props', '**/*.targets', '**/NuGet.Config', '**/nuget.config') }}
-        restore-keys: |
-          nuget-${{ runner.os }}-${{ runner.arch }}-
-
-    - name: Restore and audit dependencies
-      run: |
-        dotnet restore "$SOLUTION_FILE" \
-          -p:NuGetAudit=true \
-          -p:NuGetAuditMode=all \
-          '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905'
-
-    - name: Build solution
-      run: dotnet build "$SOLUTION_FILE" --configuration "$BUILD_CONFIGURATION" --no-restore
+    with:
+      application-name: Finance
+      solution-file: AtlasPay.Finance.slnx
+      build-configuration: Release
 
   docker:
     name: Docker (${{ matrix.name }})
