@@ -22,6 +22,8 @@ builder.Services
         resource.AddService("atlaspay-finance-worker"))
     .WithMetrics(metrics =>
     {
+        metrics.AddRuntimeInstrumentation();
+
         metrics.AddOtlpExporter(options =>
         {
             options.Protocol = OtlpExportProtocol.HttpProtobuf;
