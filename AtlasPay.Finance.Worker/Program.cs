@@ -3,6 +3,7 @@ using AtlasPay.Finance.Infrastructure;
 using AtlasPay.Finance.Infrastructure.Persistence.Repositories;
 using AtlasPay.Finance.Worker;
 using AtlasPay.Finance.Worker.Messaging;
+using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 
@@ -21,8 +22,13 @@ builder.Services
         resource.AddService("atlaspay-finance-worker"))
     .WithMetrics(metrics =>
     {
-        metrics.AddRuntimeInstrumentation();
-        metrics.AddConsoleExporter();
+        metrics.AddOtlpExporter(options =>
+        {
+            options.Protocol = OtlpExportProtocol.HttpProtobuf;
+
+            options.Endpoint = new Uri(
+                builder.Configuration["Telemetry:MetricsEndpoint"]!);
+        });
     });
 
 var host = builder.Build();

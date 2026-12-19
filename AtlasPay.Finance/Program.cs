@@ -20,6 +20,7 @@ using AtlasPay.Finance.Infrastructure;
 using AtlasPay.Security.Authentication;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
+using OpenTelemetry.Exporter;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -74,7 +75,14 @@ builder.Services
     {
         metrics.AddAspNetCoreInstrumentation();
         metrics.AddRuntimeInstrumentation();
-        metrics.AddConsoleExporter();
+
+        metrics.AddOtlpExporter(options =>
+        {
+            options.Protocol = OtlpExportProtocol.HttpProtobuf;
+
+            options.Endpoint = new Uri(
+                builder.Configuration["Telemetry:MetricsEndpoint"]!);
+        });
     });
 
 var app = builder.Build();
