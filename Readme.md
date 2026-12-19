@@ -82,7 +82,9 @@ Successful operations write `TransferCompletedV2`, `DepositCompletedV2`, `Withdr
 
 Configure `ConnectionStrings:FinanceDatabase`, JWT `Authentication:Authority` and `Authentication:Audience`, plus worker `Kafka:BootstrapServers` and `Kafka:Topic`.
 
-On startup, both the API and worker apply pending schema migrations from `Migrations` (`FinanceDbContext`), then function migrations from `Persistence/FunctionMigrations` (`FinanceFunctionsDbContext`). Both contexts use `__EFMigrationsHistory`. The ledger bootstrapper then creates or validates the AMD, USD and EUR cash accounts and their balances.
+In every environment, the API and worker apply migrations on startup only when the database is missing or has no user tables. If the database already has tables, apply pending migrations separately before starting either service.
+
+Schema migrations from `Migrations` (`FinanceDbContext`) run before function migrations from `Persistence/FunctionMigrations` (`FinanceFunctionsDbContext`). Both contexts use `__EFMigrationsHistory`. The ledger bootstrapper creates or validates the AMD, USD and EUR cash accounts and their balances on every startup.
 
 ```powershell
 dotnet build AtlasPay.Finance.slnx
