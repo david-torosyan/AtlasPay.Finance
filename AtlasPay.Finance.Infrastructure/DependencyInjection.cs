@@ -12,7 +12,7 @@ namespace AtlasPay.Finance.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(
+    public static IServiceCollection AddFinanceDatabase(
         this IServiceCollection services,
         IConfiguration configuration)
     {
@@ -25,6 +25,19 @@ public static class DependencyInjection
         {
             options.UseNpgsql(connectionString);
         });
+
+        services.AddDbContext<FinanceFunctionsDbContext>(options =>
+            options.UseNpgsql(connectionString));
+        services.AddScoped<InternalLedgerBootstrapper>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.AddFinanceDatabase(configuration);
 
         services.AddScoped<IUnitOfWork>(sp =>
             sp.GetRequiredService<FinanceDbContext>());
@@ -46,8 +59,6 @@ public static class DependencyInjection
         services.AddScoped<ILedgerReconciliationRepository, LedgerReconciliationRepository>();
         services.AddScoped<ILedgerIntegrityRepository, LedgerIntegrityRepository>();
         services.AddScoped<IOutboxRepository, OutboxRepository>();
-
-        services.AddScoped<InternalLedgerBootstrapper>();
 
         return services;
     }

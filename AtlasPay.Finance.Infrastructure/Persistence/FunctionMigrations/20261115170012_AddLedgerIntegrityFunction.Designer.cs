@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace AtlasPay.Finance.Infrastructure.Persistence.FunctionMigrations
 {
-    [DbContext(typeof(FinanceDbContext))]
+    [DbContext(typeof(FinanceFunctionsDbContext))]
     [Migration("20261115170012_AddLedgerIntegrityFunction")]
     partial class AddLedgerIntegrityFunction
     {

@@ -1,19 +1,30 @@
 using AtlasPay.Finance.Application.Abstractions.Persistence;
-using AtlasPay.Finance.Infrastructure.Persistence;
+using AtlasPay.Finance.Infrastructure;
 using AtlasPay.Finance.Infrastructure.Persistence.Repositories;
 using AtlasPay.Finance.Worker;
 using AtlasPay.Finance.Worker.Messaging;
-using Microsoft.EntityFrameworkCore;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-builder.Services.AddDbContext<FinanceDbContext>(options =>
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("FinanceDatabase")));
+builder.Services.AddFinanceDatabase(builder.Configuration);
 
 builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
 builder.Services.AddSingleton<IEventPublisher, KafkaEventPublisher>();
 
 builder.Services.AddHostedService<Worker>();
 
-await builder.Build().RunAsync();
+builder.Services
+    .AddOpenTelemetry()
+    .ConfigureResource(resource =>
+        resource.AddService("atlaspay-finance-worker"))
+    .WithMetrics(metrics =>
+    {
+        metrics.AddRuntimeInstrumentation();
+        metrics.AddConsoleExporter();
+    });
+
+var host = builder.Build();
+await host.Services.InitializeFinanceDatabaseAsync();
+await host.RunAsync();
