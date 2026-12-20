@@ -1,4 +1,6 @@
-﻿using AtlasPay.Contracts.Events.Finance;
+﻿using AtlasPay.Observability.Tracing;
+using System.Diagnostics;
+using AtlasPay.Contracts.Events.Finance;
 using AtlasPay.Contracts.Events.Finance.V2;
 using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
@@ -135,40 +137,51 @@ public sealed class DepositMoneyHandler(
                         throw new InvalidOperationException(
                             "Bank cash ledger is misconfigured.");
 
-                    var ledgerTransaction = LedgerTransaction.Create(
-                            deposit.Id,
-                            LedgerTransactionType.Deposit);
+                    using (var ledgerSpan = AtlasPayActivitySource.Source.StartActivity("finance.ledger.post"))
+                    {
+                        try
+                        {
+                            var ledgerTransaction = LedgerTransaction.Create(
+                                    deposit.Id,
+                                    LedgerTransactionType.Deposit);
 
-                    ledgerTransaction.AddPosting(
-                        cashLedger.LedgerAccount.Id,
-                        PostingDirection.Debit,
-                        amount);
+                            ledgerTransaction.AddPosting(
+                                cashLedger.LedgerAccount.Id,
+                                PostingDirection.Debit,
+                                amount);
 
-                    ledgerTransaction.AddPosting(
-                        customerLedger.LedgerAccount.Id,
-                        PostingDirection.Credit,
-                        amount);
+                            ledgerTransaction.AddPosting(
+                                customerLedger.LedgerAccount.Id,
+                                PostingDirection.Credit,
+                                amount);
 
-                    ledgerTransaction.Post();
+                            ledgerTransaction.Post();
 
-                    customerLedger.Balance.Credit(
-                        amount,
-                        customerLedger.LedgerAccount.Type);
+                            customerLedger.Balance.Credit(
+                                amount,
+                                customerLedger.LedgerAccount.Type);
 
-                    deposit.Complete();
+                            deposit.Complete();
 
-                    await depositRepository.AddAsync(
-                        deposit,
-                        token);
+                            await depositRepository.AddAsync(
+                                deposit,
+                                token);
 
-                    await ledgerTransactionRepository.AddAsync(
-                        ledgerTransaction,
-                        token);
+                            await ledgerTransactionRepository.AddAsync(
+                                ledgerTransaction,
+                                token);
 
-                    await atomicBalanceRepository.IncreaseAsync(
-                        cashLedger.LedgerAccount.Id,
-                        amount,
-                        token);
+                            await atomicBalanceRepository.IncreaseAsync(
+                                cashLedger.LedgerAccount.Id,
+                                amount,
+                                token);
+                        }
+                        catch (Exception)
+                        {
+                            ledgerSpan?.SetStatus(ActivityStatusCode.Error);
+                            throw;
+                        }
+                    }
 
                     var eventId = Guid.NewGuid();
                     var integrationEvent = new DepositCompletedV2(

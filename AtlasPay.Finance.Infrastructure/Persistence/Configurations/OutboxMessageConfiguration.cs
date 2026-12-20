@@ -12,6 +12,9 @@ public sealed class OutboxMessageConfiguration
     {
         builder.ToTable("outbox_messages");
 
+        builder.Property(x => x.TraceParent).HasColumnName("trace_parent");
+        builder.Property(x => x.TraceState).HasColumnName("trace_state");
+
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Id)

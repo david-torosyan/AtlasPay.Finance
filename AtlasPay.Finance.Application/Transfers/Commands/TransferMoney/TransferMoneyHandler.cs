@@ -1,4 +1,6 @@
-﻿using AtlasPay.Contracts.Events.Finance;
+﻿using AtlasPay.Observability.Tracing;
+using System.Diagnostics;
+using AtlasPay.Contracts.Events.Finance;
 using AtlasPay.Contracts.Events.Finance.V2;
 using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
@@ -150,43 +152,54 @@ public sealed class TransferMoneyHandler(
                 }
 
                 // 7. Create double-entry ledger transaction.
-                var ledgerTransaction =
-                    LedgerTransaction.Create(
-                        transfer.Id,
-                        LedgerTransactionType.Transfer);
+                using (var ledgerSpan = AtlasPayActivitySource.Source.StartActivity("finance.ledger.post"))
+                {
+                    try
+                    {
+                        var ledgerTransaction =
+                            LedgerTransaction.Create(
+                                transfer.Id,
+                                LedgerTransactionType.Transfer);
 
-                ledgerTransaction.AddPosting(
-                    source.LedgerAccount.Id,
-                    PostingDirection.Debit,
-                    amount);
+                        ledgerTransaction.AddPosting(
+                            source.LedgerAccount.Id,
+                            PostingDirection.Debit,
+                            amount);
 
-                ledgerTransaction.AddPosting(
-                    destination.LedgerAccount.Id,
-                    PostingDirection.Credit,
-                    amount);
+                        ledgerTransaction.AddPosting(
+                            destination.LedgerAccount.Id,
+                            PostingDirection.Credit,
+                            amount);
 
-                // 8. Validate and finalize postings.
-                ledgerTransaction.Post();
+                        // 8. Validate and finalize postings.
+                        ledgerTransaction.Post();
 
-                // 9. Update tracked balances.
-                // Debit validates sufficient funds.
-                source.Balance.Debit(
-                    amount,
-                    source.LedgerAccount.Type);
+                        // 9. Update tracked balances.
+                        // Debit validates sufficient funds.
+                        source.Balance.Debit(
+                            amount,
+                            source.LedgerAccount.Type);
 
-                destination.Balance.Credit(
-                    amount,
-                    destination.LedgerAccount.Type);
+                        destination.Balance.Credit(
+                            amount,
+                            destination.LedgerAccount.Type);
 
-                // 10. Complete business transfer.
-                transfer.Complete();
+                        // 10. Complete business transfer.
+                        transfer.Complete();
 
-                // 11. Stage both aggregate roots.
-                await transferRepository.AddAsync(
-                    transfer, token);
+                        // 11. Stage both aggregate roots.
+                        await transferRepository.AddAsync(
+                            transfer, token);
 
-                await ledgerTransactionRepository.AddAsync(
-                    ledgerTransaction, token);
+                        await ledgerTransactionRepository.AddAsync(
+                            ledgerTransaction, token);
+                    }
+                    catch (Exception)
+                    {
+                        ledgerSpan?.SetStatus(ActivityStatusCode.Error);
+                        throw;
+                    }
+                }
 
                 // 12. Stage outbox messages.
                 var eventId = Guid.NewGuid();

@@ -58,6 +58,7 @@ public sealed class KafkaEventPublisher : IEventPublisher, IDisposable
             }
         };
 
+        using var span = MessageTracing.Produce(message.Headers, "kafka.publish");
         var started = Stopwatch.GetTimestamp();
         var outcome = KafkaOutcome.Error;
         try
@@ -82,6 +83,8 @@ public sealed class KafkaEventPublisher : IEventPublisher, IDisposable
         }
         finally
         {
+            if (outcome == KafkaOutcome.Error)
+                span?.SetStatus(ActivityStatusCode.Error);
             _metrics.RecordKafka(outcome, Stopwatch.GetElapsedTime(started));
         }
     }

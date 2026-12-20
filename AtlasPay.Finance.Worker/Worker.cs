@@ -46,18 +46,25 @@ public sealed class Worker(
         var repository = scope.ServiceProvider
             .GetRequiredService<IOutboxRepository>();
 
-        var claimedIds = await repository.ClaimBatchAsync(
-           _workerId,
-           batchSize: 3,
-           leaseDuration: TimeSpan.FromSeconds(30),
-           ct: ct);
+        IReadOnlyList<AtlasPay.Finance.Domain.Outbox.Entities.OutboxMessage> messages;
+        using (OpenTelemetry.SuppressInstrumentationScope.Begin())
+        {
+            var claimedIds = await repository.ClaimBatchAsync(
+               _workerId,
+               batchSize: 3,
+               leaseDuration: TimeSpan.FromSeconds(30),
+               ct: ct);
 
-        var messages = await repository.GetClaimedAsync(
-            _workerId,
-            claimedIds,
-            ct);
+            messages = await repository.GetClaimedAsync(
+                _workerId,
+                claimedIds,
+                ct);
+        }
+
         foreach (var message in messages)
         {
+            using var span = MessageTracing.Start("outbox.process", message.TraceParent, message.TraceState);
+            span?.SetTag("atlaspay.attempt", message.Attempts + 1);
             if (message.Attempts > 0)
                 metrics.RecordRetry();
 
@@ -131,6 +138,9 @@ public sealed class Worker(
             }
             finally
             {
+                span?.SetTag("atlaspay.outcome", outcome.ToString());
+                if (outcome is OutboxOutcome.Error or OutboxOutcome.LeaseLost)
+                    span?.SetStatus(ActivityStatusCode.Error);
                 metrics.RecordOutbox(outcome, Stopwatch.GetElapsedTime(started));
             }
         }

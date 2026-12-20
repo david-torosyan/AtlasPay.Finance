@@ -1,4 +1,5 @@
-﻿
+﻿using AtlasPay.Observability.Tracing;
+
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Domain.Outbox.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,8 @@ public sealed class OutboxRepository(
     public async Task AddAsync(
         OutboxMessage message, CancellationToken ct = default)
     {
+        var context = TraceContext.CaptureCurrent();
+        message.SetTraceContext(context?.TraceParent, context?.TraceState);
         await dbContext.OutboxMessages.AddAsync(message, ct);
     }
 

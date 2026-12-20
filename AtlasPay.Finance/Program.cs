@@ -1,3 +1,4 @@
+using AtlasPay.Finance.Infrastructure.Observability;
 using AtlasPay.Finance.Api.Security;
 using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Accounts.Commands.ActivateAccount;
@@ -18,7 +19,6 @@ using AtlasPay.Finance.Application.Transfers.Queries.GetTransfer;
 using AtlasPay.Finance.Application.Withdrawals.Commands;
 using AtlasPay.Finance.Exceptions;
 using AtlasPay.Finance.Infrastructure;
-using AtlasPay.Finance.Api.Observability;
 using AtlasPay.Observability;
 using AtlasPay.Observability.Metrics;
 using AtlasPay.Observability.Tracing;
@@ -78,10 +78,18 @@ builder.Services.AddAuthorizationBuilder()
         policy.RequireClaim("customer_id");
     });
 
+const string serviceName = "finance-api";
+var tracing = builder.Configuration.GetSection("Telemetry:Tracing");
+var enabled = tracing.GetValue<bool>("Enabled");
+var ratio = tracing.GetValue("SamplingRatio", 1.0);
+var endpoint = tracing["Endpoint"];
+
+// Exception events can contain database values, URLs and other private data.
+builder.Configuration["OTEL_SPAN_EVENT_COUNT_LIMIT"] = "0";
 var telemetry = builder.Services
     .AddOpenTelemetry()
     .ConfigureResource(resource =>
-        resource.AddService("finance-api"))
+        resource.AddService(serviceName))
     .WithMetrics(metrics =>
     {
         metrics.AddAspNetCoreInstrumentation();
@@ -97,26 +105,30 @@ var telemetry = builder.Services
         });
     });
 
-var tracing = builder.Configuration.GetSection("Telemetry:Tracing");
-if (tracing.GetValue<bool>("Enabled"))
+if (enabled)
 {
     telemetry.WithTracing(traces => traces
         .AddAspNetCoreInstrumentation(options =>
         {
             options.Filter = context =>
                 !context.Request.Path.StartsWithSegments("/health") &&
-                !context.Request.Path.StartsWithSegments("/metrics");
+                !context.Request.Path.StartsWithSegments("/metrics") &&
+                !context.Request.Path.StartsWithSegments("/openapi");
         })
         .AddHttpClientInstrumentation()
         .AddNpgsql()
         .AddProcessor(new TracePrivacyProcessor())
         .AddAtlasPayTracing(
-            tracing["Endpoint"] ?? throw new InvalidOperationException("Telemetry:Tracing:Endpoint is required."),
-            tracing.GetValue<double>("SamplingRatio", 1.0),
-            OtlpExportProtocol.HttpProtobuf));
+            endpoint ?? throw new InvalidOperationException("Telemetry:Tracing:Endpoint is required."),
+            ratio, OtlpExportProtocol.HttpProtobuf));
 }
 
 var app = builder.Build();
+
+var destination = enabled ? new Uri(endpoint!) : null;
+app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Tracing").LogInformation(
+    $"Tracing enabled={enabled} service={serviceName} sampler=ParentBased(TraceIdRatioBased({ratio})) " +
+    $"protocol=http/protobuf destination={destination?.Host}:{destination?.Port}");
 
 await app.Services.InitializeFinanceDatabaseAsync();
 

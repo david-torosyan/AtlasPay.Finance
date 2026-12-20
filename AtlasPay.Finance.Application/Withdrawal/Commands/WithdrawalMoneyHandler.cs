@@ -1,4 +1,6 @@
-﻿using AtlasPay.Contracts.Events.Finance;
+﻿using AtlasPay.Observability.Tracing;
+using System.Diagnostics;
+using AtlasPay.Contracts.Events.Finance;
 using AtlasPay.Contracts.Events.Finance.V2;
 using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
@@ -142,53 +144,63 @@ public sealed class WithdrawalMoneyHandler(
                         throw new InvalidOperationException(
                             "Bank cash ledger is misconfigured.");
 
-                    var ledgerTransaction =
-                        LedgerTransaction.Create(
-                            withdrawal.Id,
-                            LedgerTransactionType.Withdrawal);
-
-                    ledgerTransaction.AddPosting(
-                        cashLedger.LedgerAccount.Id,
-                        PostingDirection.Credit,
-                        amount);
-
-                    ledgerTransaction.AddPosting(
-                        customerLedger.LedgerAccount.Id,
-                        PostingDirection.Debit,
-                        amount);
-
-                    if (customerLedger.Balance.Balance.Amount < amount.Amount)
+                    using (var ledgerSpan = AtlasPayActivitySource.Source.StartActivity("finance.ledger.post"))
                     {
-                        throw new FinancialOperationConflictException(
-                            "Insufficient customer funds.");
+                        try
+                        {
+                            var ledgerTransaction =
+                                LedgerTransaction.Create(
+                                    withdrawal.Id,
+                                    LedgerTransactionType.Withdrawal);
+
+                            ledgerTransaction.AddPosting(
+                                cashLedger.LedgerAccount.Id,
+                                PostingDirection.Credit,
+                                amount);
+
+                            ledgerTransaction.AddPosting(
+                                customerLedger.LedgerAccount.Id,
+                                PostingDirection.Debit,
+                                amount);
+
+                            if (customerLedger.Balance.Balance.Amount < amount.Amount)
+                            {
+                                throw new FinancialOperationConflictException(
+                                    "Insufficient customer funds.");
+                            }
+
+                            ledgerTransaction.Post();
+
+                            customerLedger.Balance.Debit(
+                                amount,
+                                customerLedger.LedgerAccount.Type);
+
+                            withdrawal.Complete();
+
+                            await withdrawalRepository.AddAsync(
+                                withdrawal,
+                                token);
+
+                            await ledgerTransactionRepository.AddAsync(
+                                ledgerTransaction,
+                                token);
+
+                            var cashDecreased = await atomicBalanceRepository.TryDecreaseAsync(
+                                                    cashLedger.LedgerAccount.Id,
+                                                    amount,
+                                                    token);
+                            if (!cashDecreased)
+                            {
+                                throw new FinancialOperationConflictException(
+                                    "Insufficient bank cash.");
+                            }
+                        }
+                        catch (Exception)
+                        {
+                            ledgerSpan?.SetStatus(ActivityStatusCode.Error);
+                            throw;
+                        }
                     }
-
-                    ledgerTransaction.Post();
-
-                    customerLedger.Balance.Debit(
-                        amount,
-                        customerLedger.LedgerAccount.Type);
-
-                    withdrawal.Complete();
-
-                    await withdrawalRepository.AddAsync(
-                        withdrawal,
-                        token);
-
-                    await ledgerTransactionRepository.AddAsync(
-                        ledgerTransaction,
-                        token);
-
-                    var cashDecreased = await atomicBalanceRepository.TryDecreaseAsync(
-                                            cashLedger.LedgerAccount.Id,
-                                            amount,
-                                            token);
-                    if (!cashDecreased)
-                    {
-                        throw new FinancialOperationConflictException(
-                            "Insufficient bank cash.");
-                    }
-
 
                     var eventId = Guid.NewGuid();
 
