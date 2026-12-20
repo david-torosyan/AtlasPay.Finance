@@ -1,4 +1,4 @@
-﻿using AtlasPay.Finance.Application.Abstractions.Persistence;
+using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Infrastructure;
 using AtlasPay.Finance.Infrastructure.Persistence.Repositories;
 using AtlasPay.Finance.Worker;
@@ -26,7 +26,7 @@ builder.Services
     .WithMetrics(metrics =>
     {
         metrics.AddRuntimeInstrumentation();
-        metrics.AddMeter(Metrics.MeterName, WorkerMetrics.MeterName);
+        metrics.AddMeter(WorkerMetrics.MeterName);
 
         metrics.AddOtlpExporter(options =>
         {
