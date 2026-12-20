@@ -1,4 +1,5 @@
 ﻿using AtlasPay.Finance.Application.Abstractions.Persistence;
+using AtlasPay.Finance.Application.Observability;
 using AtlasPay.Finance.Domain.Accounts.Entities;
 using AtlasPay.Finance.Domain.Ledger.Entities;
 using AtlasPay.Finance.Domain.Ledger.ValueObjects;
@@ -11,17 +12,20 @@ public sealed class CreateAccountHandler
     private readonly ILedgerAccountRepository _ledgerAccounts;
     private readonly IAccountBalanceRepository _balances;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly FinanceMetrics _financeMetrics;
 
     public CreateAccountHandler(
         IAccountRepository accounts,
         ILedgerAccountRepository ledgerAccounts,
         IAccountBalanceRepository balances,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        FinanceMetrics financeMetrics)
     {
         _accounts = accounts;
         _ledgerAccounts = ledgerAccounts;
         _balances = balances;
         _unitOfWork = unitOfWork;
+        _financeMetrics = financeMetrics;
     }
 
     public async Task<Guid> HandleAsync(
@@ -47,7 +51,11 @@ public sealed class CreateAccountHandler
         await _ledgerAccounts.AddAsync(ledgerAccount, ct);
         await _balances.AddAsync(balance, ct);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        var changes = await _unitOfWork.SaveChangesAsync(ct);
+        if (changes > 0)
+        {
+            _financeMetrics.RecordCompleted(FinanceOperation.AccountCreation);
+        }
 
         return account.Id;
     }

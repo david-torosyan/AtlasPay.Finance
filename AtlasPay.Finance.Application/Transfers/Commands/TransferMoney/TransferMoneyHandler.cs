@@ -3,6 +3,7 @@ using AtlasPay.Contracts.Events.Finance.V2;
 using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Application.Exceptions;
+using AtlasPay.Finance.Application.Observability;
 using AtlasPay.Finance.Application.Transfers.Exceptions;
 using AtlasPay.Finance.Domain.Accounts.ValueObjects;
 using AtlasPay.Finance.Domain.Ledger.Entities;
@@ -21,7 +22,8 @@ public sealed class TransferMoneyHandler(
     ITransferRepository transferRepository,
     ILedgerTransactionRepository ledgerTransactionRepository,
     ICurrentCustomer currentCustomer,
-    IOutboxRepository outboxRepository)
+    IOutboxRepository outboxRepository,
+    FinanceMetrics financeMetrics)
 {
     public async Task<Guid> HandleAsync(
         TransferMoneyCommand command,
@@ -205,6 +207,12 @@ public sealed class TransferMoneyHandler(
                 resultId = transfer.Id;
             },
             ct);
+
+            if (resultId == transfer.Id)
+            {
+                financeMetrics.RecordCompleted(
+                    FinanceOperation.Transfer);
+            }
 
             return resultId;
         }

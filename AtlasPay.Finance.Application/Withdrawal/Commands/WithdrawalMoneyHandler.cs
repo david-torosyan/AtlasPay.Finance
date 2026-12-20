@@ -4,6 +4,7 @@ using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Application.Withdrawals.Exceptions;
 using AtlasPay.Finance.Application.Exceptions;
+using AtlasPay.Finance.Application.Observability;
 using AtlasPay.Finance.Domain.Accounts.ValueObjects;
 using AtlasPay.Finance.Domain.Ledger.Entities;
 using AtlasPay.Finance.Domain.Ledger.ValueObjects;
@@ -22,7 +23,8 @@ public sealed class WithdrawalMoneyHandler(
     ILedgerTransactionRepository ledgerTransactionRepository,
     IUnitOfWork unitOfWork,
     ICurrentCustomer currentCustomer,
-    IOutboxRepository outboxRepository)
+    IOutboxRepository outboxRepository,
+    FinanceMetrics financeMetrics)
 {
     public async Task<WithdrawalMoneyResult> HandleAsync(
         WithdrawalMoneyCommand command,
@@ -210,6 +212,8 @@ public sealed class WithdrawalMoneyHandler(
                 customerId,
                 ct);
         }
+
+        financeMetrics.RecordCompleted(FinanceOperation.Withdrawal);
 
         return new WithdrawalMoneyResult(withdrawal.Id);
     }

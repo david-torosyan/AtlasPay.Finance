@@ -4,6 +4,7 @@ using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Application.Deposits.Exceptions;
 using AtlasPay.Finance.Application.Exceptions;
+using AtlasPay.Finance.Application.Observability;
 using AtlasPay.Finance.Domain.Accounts.ValueObjects;
 using AtlasPay.Finance.Domain.Deposits.Entities;
 using AtlasPay.Finance.Domain.Ledger.Entities;
@@ -21,7 +22,8 @@ public sealed class DepositMoneyHandler(
     IDepositRepository depositRepository,
     ILedgerTransactionRepository ledgerTransactionRepository,
     IUnitOfWork unitOfWork,
-    IOutboxRepository outboxRepository)
+    IOutboxRepository outboxRepository,
+    FinanceMetrics financeMetrics)
 {
     public async Task<DepositMoneyResult> HandleAsync(
         DepositMoneyCommand command,
@@ -184,6 +186,8 @@ public sealed class DepositMoneyHandler(
         {
             return await ResolveDuplicateAsync(command, ct);
         }
+
+        financeMetrics.RecordCompleted(FinanceOperation.Deposit);
 
         return new DepositMoneyResult(deposit.Id);
     }

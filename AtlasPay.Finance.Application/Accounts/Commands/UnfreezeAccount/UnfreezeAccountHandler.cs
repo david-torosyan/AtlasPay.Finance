@@ -1,12 +1,14 @@
 ﻿using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
+using AtlasPay.Finance.Application.Observability;
 
 namespace AtlasPay.Finance.Application.Accounts.Commands.UnfreezeAccount;
 
 public sealed class UnfreezeAccountHandler(
     IAccountRepository accounts,
     ICurrentCustomer currentCustomer,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    FinanceMetrics financeMetrics)
 {
     public async Task<bool> HandleAsync(
         UnfreezeAccountCommand command,
@@ -20,7 +22,11 @@ public sealed class UnfreezeAccountHandler(
 
         account.Unfreeze();
 
-        await unitOfWork.SaveChangesAsync(ct);
+        var changes = await unitOfWork.SaveChangesAsync(ct);
+        if (changes > 0)
+        {
+            financeMetrics.RecordCompleted(FinanceOperation.AccountUnfreeze);
+        }
 
         return true;
     }
