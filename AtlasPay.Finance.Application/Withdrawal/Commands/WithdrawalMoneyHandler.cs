@@ -24,11 +24,20 @@ public sealed class WithdrawalMoneyHandler(
     IUnitOfWork unitOfWork,
     ICurrentCustomer currentCustomer,
     IOutboxRepository outboxRepository,
-    FinanceMetrics financeMetrics)
+    FinanceMetrics financeMetrics,
+    CommandMetricsBehavior commandMetrics)
 {
-    public async Task<WithdrawalMoneyResult> HandleAsync(
+    public Task<WithdrawalMoneyResult> HandleAsync(
         WithdrawalMoneyCommand command,
         CancellationToken ct = default)
+        => commandMetrics.ExecuteAsync(
+            FinanceOperation.Withdrawal,
+            execution => HandleCoreAsync(command, execution, ct));
+
+    private async Task<WithdrawalMoneyResult> HandleCoreAsync(
+        WithdrawalMoneyCommand command,
+        CommandExecution execution,
+        CancellationToken ct)
     {
         if (command.RequestId == Guid.Empty)
             throw new ArgumentException(
@@ -55,7 +64,7 @@ public sealed class WithdrawalMoneyHandler(
                     ct);
 
         if (existing is not null)
-            return MatchExisting(existing, command);
+            return execution.Replay(MatchExisting(existing, command));
 
         var withdrawal = Withdrawal.Create(
             command.RequestId,
@@ -207,10 +216,7 @@ public sealed class WithdrawalMoneyHandler(
         }
         catch (DuplicateWithdrawalRequestException)
         {
-            return await ResolveDuplicateAsync(
-                command,
-                customerId,
-                ct);
+            return execution.Replay(await ResolveDuplicateAsync(command, customerId, ct));
         }
 
         financeMetrics.RecordCompleted(FinanceOperation.Withdrawal);

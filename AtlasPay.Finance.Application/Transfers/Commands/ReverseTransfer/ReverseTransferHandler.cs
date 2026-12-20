@@ -4,6 +4,7 @@ using AtlasPay.Contracts.Events.Finance.V2;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Application.Transfers.Exceptions;
 using AtlasPay.Finance.Application.Exceptions;
+using AtlasPay.Finance.Application.Observability;
 using AtlasPay.Finance.Domain.Ledger.Entities;
 using AtlasPay.Finance.Domain.Ledger.ValueObjects;
 using AtlasPay.Finance.Domain.Outbox.Entities;
@@ -20,11 +21,20 @@ public sealed class ReverseTransferHandler(
     IAccountLockRepository accountLockRepository,
     ITransferLedgerRepository transferLedgerRepository,
     IUnitOfWork unitOfWork,
-    IOutboxRepository outboxRepository)
+    IOutboxRepository outboxRepository,
+    CommandMetricsBehavior commandMetrics)
 {
-    public async Task<ReverseTransferResult> HandleAsync(
+    public Task<ReverseTransferResult> HandleAsync(
         ReverseTransferCommand command,
         CancellationToken ct = default)
+        => commandMetrics.ExecuteAsync(
+            FinanceOperation.TransferReversal,
+            execution => HandleCoreAsync(command, execution, ct));
+
+    private async Task<ReverseTransferResult> HandleCoreAsync(
+        ReverseTransferCommand command,
+        CommandExecution execution,
+        CancellationToken ct)
     {
         if (command.RequestId == Guid.Empty)
             throw new ArgumentException("RequestId is required.");
@@ -41,7 +51,7 @@ public sealed class ReverseTransferHandler(
             command.RequestId, ct);
 
         if (existing is not null)
-            return MatchExisting(existing, command);
+            return execution.Replay(MatchExisting(existing, command));
 
         var reversal = TransferReversal.Create(
             command.RequestId,
@@ -178,7 +188,7 @@ public sealed class ReverseTransferHandler(
                 command.RequestId, ct);
 
             if (saved is not null)
-                return MatchExisting(saved, command);
+                return execution.Replay(MatchExisting(saved, command));
 
             throw;
         }

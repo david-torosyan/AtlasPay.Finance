@@ -13,22 +13,32 @@ public sealed class CreateAccountHandler
     private readonly IAccountBalanceRepository _balances;
     private readonly IUnitOfWork _unitOfWork;
     private readonly FinanceMetrics _financeMetrics;
+    private readonly CommandMetricsBehavior _commandMetrics;
 
     public CreateAccountHandler(
         IAccountRepository accounts,
         ILedgerAccountRepository ledgerAccounts,
         IAccountBalanceRepository balances,
         IUnitOfWork unitOfWork,
-        FinanceMetrics financeMetrics)
+        FinanceMetrics financeMetrics,
+        CommandMetricsBehavior commandMetrics)
     {
         _accounts = accounts;
         _ledgerAccounts = ledgerAccounts;
         _balances = balances;
         _unitOfWork = unitOfWork;
         _financeMetrics = financeMetrics;
+        _commandMetrics = commandMetrics;
     }
 
-    public async Task<Guid> HandleAsync(
+    public Task<Guid> HandleAsync(
+        CreateAccountCommand command,
+        CancellationToken ct)
+        => _commandMetrics.ExecuteAsync(
+            FinanceOperation.AccountCreation,
+            _ => HandleCoreAsync(command, ct));
+
+    private async Task<Guid> HandleCoreAsync(
         CreateAccountCommand command,
         CancellationToken ct)
     {

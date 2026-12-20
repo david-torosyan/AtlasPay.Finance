@@ -9,19 +9,28 @@ public sealed class ActivateAccountHandler(
     IAccountRepository accounts,
     ICurrentCustomer currentCustomer,
     IUnitOfWork unitOfWork,
-    FinanceMetrics financeMetrics)
+    FinanceMetrics financeMetrics,
+    CommandMetricsBehavior commandMetrics)
 {
-    public async Task<bool> HandleAsync(
+    public Task<bool> HandleAsync(
         ActivateAccountCommand command,
+        CancellationToken ct)
+        => commandMetrics.ExecuteAsync(
+            FinanceOperation.AccountActivation,
+            execution => HandleCoreAsync(command, execution, ct));
+
+    private async Task<bool> HandleCoreAsync(
+        ActivateAccountCommand command,
+        CommandExecution execution,
         CancellationToken ct)
     {
         var account = await accounts.GetByIdAsync
                 (command.AccountId, currentCustomer.CustomerId, ct);
 
         if (account == null)
-            return false;
+            return execution.Reject(false);
 
-        account.Activate();
+        execution.ApplyTransition(account.Activate);
 
         var changes = await unitOfWork.SaveChangesAsync(ct);
         if (changes > 0)

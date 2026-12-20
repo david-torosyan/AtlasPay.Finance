@@ -23,11 +23,20 @@ public sealed class DepositMoneyHandler(
     ILedgerTransactionRepository ledgerTransactionRepository,
     IUnitOfWork unitOfWork,
     IOutboxRepository outboxRepository,
-    FinanceMetrics financeMetrics)
+    FinanceMetrics financeMetrics,
+    CommandMetricsBehavior commandMetrics)
 {
-    public async Task<DepositMoneyResult> HandleAsync(
+    public Task<DepositMoneyResult> HandleAsync(
         DepositMoneyCommand command,
         CancellationToken ct = default)
+        => commandMetrics.ExecuteAsync(
+            FinanceOperation.Deposit,
+            execution => HandleCoreAsync(command, execution, ct));
+
+    private async Task<DepositMoneyResult> HandleCoreAsync(
+        DepositMoneyCommand command,
+        CommandExecution execution,
+        CancellationToken ct)
     {
         if (command.RequestId == Guid.Empty)
             throw new ArgumentException(
@@ -50,7 +59,7 @@ public sealed class DepositMoneyHandler(
             ct);
 
         if (existing is not null)
-            return MatchExisting(existing, command);
+            return execution.Replay(MatchExisting(existing, command));
 
         var deposit = Deposit.Create(
             command.RequestId,
@@ -184,7 +193,7 @@ public sealed class DepositMoneyHandler(
         }
         catch (DuplicateDepositRequestException)
         {
-            return await ResolveDuplicateAsync(command, ct);
+            return execution.Replay(await ResolveDuplicateAsync(command, ct));
         }
 
         financeMetrics.RecordCompleted(FinanceOperation.Deposit);

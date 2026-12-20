@@ -8,5 +8,6 @@ public enum FinanceOperation
     AccountCreation,
     AccountActivation,
     AccountFreeze,
-    AccountUnfreeze
+    AccountUnfreeze,
+    TransferReversal
 }

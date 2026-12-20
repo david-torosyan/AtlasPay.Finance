@@ -23,11 +23,20 @@ public sealed class TransferMoneyHandler(
     ILedgerTransactionRepository ledgerTransactionRepository,
     ICurrentCustomer currentCustomer,
     IOutboxRepository outboxRepository,
-    FinanceMetrics financeMetrics)
+    FinanceMetrics financeMetrics,
+    CommandMetricsBehavior commandMetrics)
 {
-    public async Task<Guid> HandleAsync(
+    public Task<Guid> HandleAsync(
         TransferMoneyCommand command,
         CancellationToken ct = default)
+        => commandMetrics.ExecuteAsync(
+            FinanceOperation.Transfer,
+            execution => HandleCoreAsync(command, execution, ct));
+
+    private async Task<Guid> HandleCoreAsync(
+        TransferMoneyCommand command,
+        CommandExecution execution,
+        CancellationToken ct)
     {
         if (command.RequestId == Guid.Empty)
             throw new ArgumentException(
@@ -51,7 +60,7 @@ public sealed class TransferMoneyHandler(
             .GetByRequestIdAsync(command.RequestId, customerId, ct);
 
         if (existing is not null)
-            return ResolveExisting(existing, command);
+            return execution.Replay(ResolveExisting(existing, command));
 
         try
         {
@@ -78,9 +87,7 @@ public sealed class TransferMoneyHandler(
                         token);
                 if (alreadyProcessed is not null)
                 {
-                    resultId = ResolveExisting(
-                        alreadyProcessed,
-                        command);
+                    resultId = execution.Replay(ResolveExisting(alreadyProcessed, command));
 
                     return;
                 }
@@ -230,7 +237,7 @@ public sealed class TransferMoneyHandler(
             if (winner is null)
                 throw new TransferRequestConflictException();
 
-            return ResolveExisting(winner, command);
+            return execution.Replay(ResolveExisting(winner, command));
         }
     }
 

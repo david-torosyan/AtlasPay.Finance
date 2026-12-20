@@ -58,6 +58,7 @@ builder.Services.AddScoped<ICurrentCustomer, CurrentCustomer>();
 
 builder.Services.AddMetrics();
 builder.Services.AddSingleton<FinanceMetrics>();
+builder.Services.AddSingleton<CommandMetricsBehavior>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

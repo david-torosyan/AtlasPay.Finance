@@ -8,19 +8,28 @@ public sealed class FreezeAccountHandler(
     IAccountRepository accounts,
     ICurrentCustomer currentCustomer,
     IUnitOfWork unitOfWork,
-    FinanceMetrics financeMetrics)
+    FinanceMetrics financeMetrics,
+    CommandMetricsBehavior commandMetrics)
 {
-    public async Task<bool> HandleAsync(
+    public Task<bool> HandleAsync(
         FreezeAccountCommand command,
         CancellationToken ct = default)
+        => commandMetrics.ExecuteAsync(
+            FinanceOperation.AccountFreeze,
+            execution => HandleCoreAsync(command, execution, ct));
+
+    private async Task<bool> HandleCoreAsync(
+        FreezeAccountCommand command,
+        CommandExecution execution,
+        CancellationToken ct)
     {
         var account = await accounts.GetByIdAsync(
             command.AccountId, currentCustomer.CustomerId, ct);
 
         if (account is null)
-            return false;
+            return execution.Reject(false);
 
-        account.Freeze();
+        execution.ApplyTransition(account.Freeze);
 
         var changes = await unitOfWork.SaveChangesAsync(ct);
         if (changes > 0)
