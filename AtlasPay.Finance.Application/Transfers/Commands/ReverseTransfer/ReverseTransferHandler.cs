@@ -10,6 +10,7 @@ using AtlasPay.Finance.Domain.Ledger.ValueObjects;
 using AtlasPay.Finance.Domain.Outbox.Entities;
 using AtlasPay.Finance.Domain.Transfers.Entities;
 using AtlasPay.Finance.Domain.Transfers.ValueObjects;
+using AtlasPay.Observability.Behaviors;
 using System.Text.Json;
 
 namespace AtlasPay.Finance.Application.Transfers.Commands.ReverseTransfer;
@@ -27,9 +28,10 @@ public sealed class ReverseTransferHandler(
     public Task<ReverseTransferResult> HandleAsync(
         ReverseTransferCommand command,
         CancellationToken ct = default)
-        => commandMetrics.ExecuteAsync(
+        => commandMetrics.ExecuteFinanceAsync(
             FinanceOperation.TransferReversal,
-            execution => HandleCoreAsync(command, execution, ct));
+            (execution, token) => HandleCoreAsync(command, execution, token),
+            ct);
 
     private async Task<ReverseTransferResult> HandleCoreAsync(
         ReverseTransferCommand command,

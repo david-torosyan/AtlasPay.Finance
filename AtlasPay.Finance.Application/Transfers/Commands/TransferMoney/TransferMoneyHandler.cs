@@ -11,6 +11,7 @@ using AtlasPay.Finance.Domain.Ledger.ValueObjects;
 using AtlasPay.Finance.Domain.Outbox.Entities;
 using AtlasPay.Finance.Domain.Transfers.Entities;
 using AtlasPay.Finance.Domain.Transfers.ValueObjects;
+using AtlasPay.Observability.Behaviors;
 using System.Text.Json;
 
 namespace AtlasPay.Finance.Application.Transfers.Commands.TransferMoney;
@@ -29,9 +30,10 @@ public sealed class TransferMoneyHandler(
     public Task<Guid> HandleAsync(
         TransferMoneyCommand command,
         CancellationToken ct = default)
-        => commandMetrics.ExecuteAsync(
+        => commandMetrics.ExecuteFinanceAsync(
             FinanceOperation.Transfer,
-            execution => HandleCoreAsync(command, execution, ct));
+            (execution, token) => HandleCoreAsync(command, execution, token),
+            ct);
 
     private async Task<Guid> HandleCoreAsync(
         TransferMoneyCommand command,

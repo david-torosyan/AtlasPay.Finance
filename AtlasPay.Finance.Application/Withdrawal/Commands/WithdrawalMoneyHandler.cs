@@ -10,6 +10,7 @@ using AtlasPay.Finance.Domain.Ledger.Entities;
 using AtlasPay.Finance.Domain.Ledger.ValueObjects;
 using AtlasPay.Finance.Domain.Outbox.Entities;
 using AtlasPay.Finance.Domain.Withdrawals.Entities;
+using AtlasPay.Observability.Behaviors;
 using System.Text.Json;
 
 namespace AtlasPay.Finance.Application.Withdrawals.Commands;
@@ -30,9 +31,10 @@ public sealed class WithdrawalMoneyHandler(
     public Task<WithdrawalMoneyResult> HandleAsync(
         WithdrawalMoneyCommand command,
         CancellationToken ct = default)
-        => commandMetrics.ExecuteAsync(
+        => commandMetrics.ExecuteFinanceAsync(
             FinanceOperation.Withdrawal,
-            execution => HandleCoreAsync(command, execution, ct));
+            (execution, token) => HandleCoreAsync(command, execution, token),
+            ct);
 
     private async Task<WithdrawalMoneyResult> HandleCoreAsync(
         WithdrawalMoneyCommand command,

@@ -1,5 +1,7 @@
 ﻿
+using AtlasPay.Observability.Metrics;
 using Confluent.Kafka;
+using System.Diagnostics;
 using System.Text;
 
 namespace AtlasPay.Finance.Worker.Messaging;
@@ -8,9 +10,11 @@ public sealed class KafkaEventPublisher : IEventPublisher, IDisposable
 {
     private readonly IProducer<string, string> _producer;
     private readonly string _topic;
+    private readonly WorkerMetrics _metrics;
 
-    public KafkaEventPublisher(IConfiguration configuration)
+    public KafkaEventPublisher(IConfiguration configuration, WorkerMetrics metrics)
     {
+        _metrics = metrics;
         _topic = configuration["Kafka:Topic"]
             ?? throw new InvalidOperationException(
                 "Kafka topic is not configured.");
@@ -53,15 +57,31 @@ public sealed class KafkaEventPublisher : IEventPublisher, IDisposable
             }
         };
 
-        var result = await _producer.ProduceAsync(
-            _topic,
-            message,
-            ct);
-
-        if (result.Status != PersistenceStatus.Persisted)
+        var started = Stopwatch.GetTimestamp();
+        var outcome = CommandOutcome.Error;
+        try
         {
-            throw new InvalidOperationException(
-                $"Kafka did not confirm persistence for event {eventId}.");
+            var result = await _producer.ProduceAsync(
+                _topic,
+                message,
+                ct);
+
+            if (result.Status != PersistenceStatus.Persisted)
+            {
+                throw new InvalidOperationException(
+                    $"Kafka did not confirm persistence for event {eventId}.");
+            }
+
+            outcome = CommandOutcome.Success;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            outcome = CommandOutcome.Cancelled;
+            throw;
+        }
+        finally
+        {
+            _metrics.RecordKafka(outcome, Stopwatch.GetElapsedTime(started));
         }
     }
 

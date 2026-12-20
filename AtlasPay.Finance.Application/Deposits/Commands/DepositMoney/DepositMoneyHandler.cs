@@ -10,6 +10,7 @@ using AtlasPay.Finance.Domain.Deposits.Entities;
 using AtlasPay.Finance.Domain.Ledger.Entities;
 using AtlasPay.Finance.Domain.Ledger.ValueObjects;
 using AtlasPay.Finance.Domain.Outbox.Entities;
+using AtlasPay.Observability.Behaviors;
 using System.Text.Json;
 
 namespace AtlasPay.Finance.Application.Deposits.Commands.DepositMoney;
@@ -29,9 +30,10 @@ public sealed class DepositMoneyHandler(
     public Task<DepositMoneyResult> HandleAsync(
         DepositMoneyCommand command,
         CancellationToken ct = default)
-        => commandMetrics.ExecuteAsync(
+        => commandMetrics.ExecuteFinanceAsync(
             FinanceOperation.Deposit,
-            execution => HandleCoreAsync(command, execution, ct));
+            (execution, token) => HandleCoreAsync(command, execution, token),
+            ct);
 
     private async Task<DepositMoneyResult> HandleCoreAsync(
         DepositMoneyCommand command,

@@ -1,13 +1,15 @@
 
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Worker.Messaging;
+using System.Diagnostics;
 
 namespace AtlasPay.Finance.Worker;
 
 public sealed class Worker(
     ILogger<Worker> logger,
     IServiceScopeFactory scopeFactory,
-    IEventPublisher publisher) : BackgroundService
+    IEventPublisher publisher,
+    WorkerMetrics metrics) : BackgroundService
 {
     private readonly string _workerId =
         $"finance-worker-{Guid.NewGuid():N}";
@@ -57,6 +59,11 @@ public sealed class Worker(
             ct);
         foreach (var message in messages)
         {
+            if (message.Attempts > 0)
+                metrics.RecordRetry();
+
+            var started = Stopwatch.GetTimestamp();
+            var outcome = "error";
             try
             {
                 await publisher.PublishAsync(
@@ -70,8 +77,9 @@ public sealed class Worker(
                     _workerId,
                     ct);
 
-                if (!marked)    
+                if (!marked)
                 {
+                    outcome = "lease_lost";
                     logger.LogWarning(
                         "Event {EventId} was published, but its " +
                         "lease was no longer valid.",
@@ -80,6 +88,7 @@ public sealed class Worker(
                     continue;
                 }
 
+                outcome = "success";
                 logger.LogInformation(
                     "Successfully published event {EventId}",
                     message.Id);
@@ -87,6 +96,7 @@ public sealed class Worker(
             catch (OperationCanceledException)
                 when (ct.IsCancellationRequested)
             {
+                outcome = "cancelled";
                 throw;
             }
             catch (Exception ex)
@@ -119,6 +129,10 @@ public sealed class Worker(
                         "Failed to update retry state for event {EventId}",
                         message.Id);
                 }
+            }
+            finally
+            {
+                metrics.RecordOutbox(outcome, Stopwatch.GetElapsedTime(started));
             }
         }
     }

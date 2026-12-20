@@ -18,6 +18,8 @@ using AtlasPay.Finance.Application.Transfers.Queries.GetTransfer;
 using AtlasPay.Finance.Application.Withdrawals.Commands;
 using AtlasPay.Finance.Exceptions;
 using AtlasPay.Finance.Infrastructure;
+using AtlasPay.Observability;
+using AtlasPay.Observability.Metrics;
 using AtlasPay.Security.Authentication;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
@@ -56,9 +58,8 @@ builder.Services.AddScoped<ReconcileLedgerHandler>();
 builder.Services.AddScoped<CheckLedgerIntegrityHandler>();
 builder.Services.AddScoped<ICurrentCustomer, CurrentCustomer>();
 
-builder.Services.AddMetrics();
+builder.Services.AddAtlasPayObservability();
 builder.Services.AddSingleton<FinanceMetrics>();
-builder.Services.AddSingleton<CommandMetricsBehavior>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -81,7 +82,7 @@ builder.Services
         metrics.AddAspNetCoreInstrumentation();
         metrics.AddRuntimeInstrumentation();
 
-        metrics.AddMeter(FinanceMetrics.MeterName);
+        metrics.AddMeter(FinanceMetrics.MeterName, Metrics.MeterName);
         metrics.AddOtlpExporter(options =>
         {
             options.Protocol = OtlpExportProtocol.HttpProtobuf;

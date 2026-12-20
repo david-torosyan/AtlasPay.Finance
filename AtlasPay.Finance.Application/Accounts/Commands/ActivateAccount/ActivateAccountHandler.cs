@@ -1,6 +1,7 @@
 ﻿using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Application.Observability;
+using AtlasPay.Observability.Behaviors;
 
 namespace AtlasPay.Finance.Application.Accounts.Commands.ActivateAccount;
 
@@ -15,9 +16,10 @@ public sealed class ActivateAccountHandler(
     public Task<bool> HandleAsync(
         ActivateAccountCommand command,
         CancellationToken ct)
-        => commandMetrics.ExecuteAsync(
+        => commandMetrics.ExecuteFinanceAsync(
             FinanceOperation.AccountActivation,
-            execution => HandleCoreAsync(command, execution, ct));
+            (execution, token) => HandleCoreAsync(command, execution, token),
+            ct);
 
     private async Task<bool> HandleCoreAsync(
         ActivateAccountCommand command,

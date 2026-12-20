@@ -3,6 +3,7 @@ using AtlasPay.Finance.Application.Observability;
 using AtlasPay.Finance.Domain.Accounts.Entities;
 using AtlasPay.Finance.Domain.Ledger.Entities;
 using AtlasPay.Finance.Domain.Ledger.ValueObjects;
+using AtlasPay.Observability.Behaviors;
 
 namespace AtlasPay.Finance.Application.Accounts.Commands.CreateAccount;
 
@@ -34,9 +35,10 @@ public sealed class CreateAccountHandler
     public Task<Guid> HandleAsync(
         CreateAccountCommand command,
         CancellationToken ct)
-        => _commandMetrics.ExecuteAsync(
+        => _commandMetrics.ExecuteFinanceAsync(
             FinanceOperation.AccountCreation,
-            _ => HandleCoreAsync(command, ct));
+            (_, token) => HandleCoreAsync(command, token),
+            ct);
 
     private async Task<Guid> HandleCoreAsync(
         CreateAccountCommand command,

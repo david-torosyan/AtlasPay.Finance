@@ -1,6 +1,7 @@
 ﻿using AtlasPay.Finance.Application.Abstractions.Identity;
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Application.Observability;
+using AtlasPay.Observability.Behaviors;
 
 namespace AtlasPay.Finance.Application.Accounts.Commands.FreezeAccount;
 
@@ -14,9 +15,10 @@ public sealed class FreezeAccountHandler(
     public Task<bool> HandleAsync(
         FreezeAccountCommand command,
         CancellationToken ct = default)
-        => commandMetrics.ExecuteAsync(
+        => commandMetrics.ExecuteFinanceAsync(
             FinanceOperation.AccountFreeze,
-            execution => HandleCoreAsync(command, execution, ct));
+            (execution, token) => HandleCoreAsync(command, execution, token),
+            ct);
 
     private async Task<bool> HandleCoreAsync(
         FreezeAccountCommand command,
