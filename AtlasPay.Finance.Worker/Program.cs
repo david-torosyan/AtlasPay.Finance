@@ -1,4 +1,4 @@
-using AtlasPay.Finance.Application.Abstractions.Persistence;
+﻿using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Infrastructure;
 using AtlasPay.Finance.Infrastructure.Persistence.Repositories;
 using AtlasPay.Finance.Worker;
@@ -13,7 +13,6 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddFinanceDatabase(builder.Configuration);
 builder.Services.AddAtlasPayObservability();
-builder.Services.AddSingleton<WorkerMetrics>();
 
 builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
 builder.Services.AddSingleton<IEventPublisher, KafkaEventPublisher>();

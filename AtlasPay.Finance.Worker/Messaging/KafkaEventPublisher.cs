@@ -58,7 +58,7 @@ public sealed class KafkaEventPublisher : IEventPublisher, IDisposable
         };
 
         var started = Stopwatch.GetTimestamp();
-        var outcome = CommandOutcome.Error;
+        var outcome = KafkaOutcome.Error;
         try
         {
             var result = await _producer.ProduceAsync(
@@ -72,11 +72,11 @@ public sealed class KafkaEventPublisher : IEventPublisher, IDisposable
                     $"Kafka did not confirm persistence for event {eventId}.");
             }
 
-            outcome = CommandOutcome.Success;
+            outcome = KafkaOutcome.Success;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            outcome = CommandOutcome.Cancelled;
+            outcome = KafkaOutcome.Cancelled;
             throw;
         }
         finally

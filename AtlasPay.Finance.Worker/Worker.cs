@@ -1,6 +1,7 @@
-
+﻿
 using AtlasPay.Finance.Application.Abstractions.Persistence;
 using AtlasPay.Finance.Worker.Messaging;
+using AtlasPay.Observability.Metrics;
 using System.Diagnostics;
 
 namespace AtlasPay.Finance.Worker;
@@ -63,7 +64,7 @@ public sealed class Worker(
                 metrics.RecordRetry();
 
             var started = Stopwatch.GetTimestamp();
-            var outcome = "error";
+            var outcome = OutboxOutcome.Error;
             try
             {
                 await publisher.PublishAsync(
@@ -79,7 +80,7 @@ public sealed class Worker(
 
                 if (!marked)
                 {
-                    outcome = "lease_lost";
+                    outcome = OutboxOutcome.LeaseLost;
                     logger.LogWarning(
                         "Event {EventId} was published, but its " +
                         "lease was no longer valid.",
@@ -88,7 +89,7 @@ public sealed class Worker(
                     continue;
                 }
 
-                outcome = "success";
+                outcome = OutboxOutcome.Success;
                 logger.LogInformation(
                     "Successfully published event {EventId}",
                     message.Id);
@@ -96,7 +97,7 @@ public sealed class Worker(
             catch (OperationCanceledException)
                 when (ct.IsCancellationRequested)
             {
-                outcome = "cancelled";
+                outcome = OutboxOutcome.Cancelled;
                 throw;
             }
             catch (Exception ex)
