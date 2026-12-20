@@ -27,6 +27,7 @@ using OpenTelemetry.Resources;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddAtlasPayLogging();
 
 builder.Services.AddHealthChecks();
 

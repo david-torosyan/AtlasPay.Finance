@@ -18,9 +18,7 @@ public sealed class Worker(
     protected override async Task ExecuteAsync(
         CancellationToken stoppingToken)
     {
-        logger.LogInformation(
-            "Outbox Worker {WorkerId} started.",
-            _workerId);
+        logger.LogInformation("Outbox worker started.");
 
         using var timer = new PeriodicTimer(
             TimeSpan.FromSeconds(5));

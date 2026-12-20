@@ -10,6 +10,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 
 var builder = Host.CreateApplicationBuilder(args);
+builder.Logging.AddAtlasPayLogging();
 
 builder.Services.AddFinanceDatabase(builder.Configuration);
 builder.Services.AddAtlasPayObservability();

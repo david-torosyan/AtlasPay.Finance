@@ -23,11 +23,11 @@ public static class DependencyInjection
 
         services.AddDbContext<FinanceDbContext>(options =>
         {
-            options.UseNpgsql(connectionString);
+            options.EnableSensitiveDataLogging(false).UseNpgsql(connectionString);
         });
 
         services.AddDbContext<FinanceFunctionsDbContext>(options =>
-            options.UseNpgsql(connectionString));
+            options.EnableSensitiveDataLogging(false).UseNpgsql(connectionString));
         services.AddScoped<InternalLedgerBootstrapper>();
 
         return services;

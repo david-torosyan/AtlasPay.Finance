@@ -31,6 +31,7 @@ public sealed class KafkaEventPublisher : IEventPublisher, IDisposable
         };
 
         _producer = new ProducerBuilder<string, string>(config)
+            .SetLogHandler(static (_, _) => { }) // Native diagnostics can contain broker details.
             .Build();
     }
 
