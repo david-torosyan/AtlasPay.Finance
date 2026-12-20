@@ -18,12 +18,16 @@ using AtlasPay.Finance.Application.Transfers.Queries.GetTransfer;
 using AtlasPay.Finance.Application.Withdrawals.Commands;
 using AtlasPay.Finance.Exceptions;
 using AtlasPay.Finance.Infrastructure;
+using AtlasPay.Finance.Api.Observability;
 using AtlasPay.Observability;
 using AtlasPay.Observability.Metrics;
+using AtlasPay.Observability.Tracing;
 using AtlasPay.Security.Authentication;
+using Npgsql;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -74,10 +78,10 @@ builder.Services.AddAuthorizationBuilder()
         policy.RequireClaim("customer_id");
     });
 
-builder.Services
+var telemetry = builder.Services
     .AddOpenTelemetry()
     .ConfigureResource(resource =>
-        resource.AddService("atlaspay-finance-api"))
+        resource.AddService("finance-api"))
     .WithMetrics(metrics =>
     {
         metrics.AddAspNetCoreInstrumentation();
@@ -92,6 +96,25 @@ builder.Services
                 builder.Configuration["Telemetry:MetricsEndpoint"]!);
         });
     });
+
+var tracing = builder.Configuration.GetSection("Telemetry:Tracing");
+if (tracing.GetValue<bool>("Enabled"))
+{
+    telemetry.WithTracing(traces => traces
+        .AddAspNetCoreInstrumentation(options =>
+        {
+            options.Filter = context =>
+                !context.Request.Path.StartsWithSegments("/health") &&
+                !context.Request.Path.StartsWithSegments("/metrics");
+        })
+        .AddHttpClientInstrumentation()
+        .AddNpgsql()
+        .AddProcessor(new TracePrivacyProcessor())
+        .AddAtlasPayTracing(
+            tracing["Endpoint"] ?? throw new InvalidOperationException("Telemetry:Tracing:Endpoint is required."),
+            tracing.GetValue<double>("SamplingRatio", 1.0),
+            OtlpExportProtocol.HttpProtobuf));
+}
 
 var app = builder.Build();
 
