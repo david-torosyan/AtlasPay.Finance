@@ -63,7 +63,7 @@ jobs:
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
 
-    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/gitops-delivery.yaml@66a8cb65eb327ba6239a67e9e36aeb496c1249c6
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/gitops-delivery.yaml@dde052e79ddbdc0e78f2deaee606b95fe6b8a3b5
 
     with:
       project-name: Finance
@@ -92,7 +92,7 @@ jobs:
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
 
-    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/deployment-verification.yaml@66a8cb65eb327ba6239a67e9e36aeb496c1249c6
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/deployment-verification.yaml@dde052e79ddbdc0e78f2deaee606b95fe6b8a3b5
 
     with:
       application-name: finance
