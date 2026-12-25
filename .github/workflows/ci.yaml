@@ -15,6 +15,9 @@ on:
 permissions:
   contents: read
 
+env:
+  DEPLOYMENT_TIMEOUT_SECONDS: &deployment-timeout 600
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -60,7 +63,7 @@ jobs:
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
 
-    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/gitops-delivery.yaml@8e699e42e5441ce3c883c5bd64dc77904c3a421e
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/gitops-delivery.yaml@66a8cb65eb327ba6239a67e9e36aeb496c1249c6
 
     with:
       project-name: Finance
@@ -79,6 +82,25 @@ jobs:
             "digest": "${{ needs.docker-worker.outputs.digest }}"
           }
         ]
+
+    secrets:
+      GITOPS_APP_PRIVATE_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+
+  verification:
+    name: Verify Finance deployment
+    needs: delivery
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+
+    uses: david-torosyan/AtlasPay.Workflows/.github/workflows/deployment-verification.yaml@66a8cb65eb327ba6239a67e9e36aeb496c1249c6
+
+    with:
+      application-name: finance
+      repository-owner: ${{ github.repository_owner }}
+      repository-name: AtlasPay.k8s
+      gitops-commit-sha: ${{ needs.delivery.outputs.commit-sha }}
+      gitops-app-client-id: ${{ vars.GITOPS_APP_CLIENT_ID }}
+      timeout-seconds: *deployment-timeout
 
     secrets:
       GITOPS_APP_PRIVATE_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
